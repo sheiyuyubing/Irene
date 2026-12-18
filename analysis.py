@@ -1,3 +1,4 @@
+#encoding=utf-8
 import threading
 import time
 from genMove import *
@@ -7,15 +8,15 @@ analyze_thread = None
 
 import torch
 
-def get_top_moves(go, willPlayColor, topk=5):
-    policy = getPolicyNetResult(go, willPlayColor)  # shape: (361,)
-    value = getValueNetResult(go, willPlayColor)    # float 0.0~1.0
-    winrate = int(value * 100)  # ×ª»»Îª GTP ĞèÒªµÄÕûÊı¸ñÊ½
+def get_top_moves(go,policy_model,value_model, topk=5):
+    policy = getPolicyNetResult(go,policy_model)  # shape: (361,)
+    value = getValueNetResult(go,value_model)    # float 0.0~1.0
+    winrate = int(value * 100)  # è½¬æ¢ä¸º GTP éœ€è¦çš„æ•´æ•°æ ¼å¼
 
-    # »ñÈ¡Ô¤²âÖĞÇ° topk ¸ö¶¯×÷µÄÎ»ÖÃË÷Òı£¨½µĞò£©
+    # è·å–é¢„æµ‹ä¸­å‰ topk ä¸ªåŠ¨ä½œçš„ä½ç½®ç´¢å¼•ï¼ˆé™åºï¼‰
     topk_indices = torch.topk(policy, topk).indices.tolist()
 
-    # Ä£Äâ visits£¨¿É×Ô¶¨Òå²ßÂÔ£©
+    # æ¨¡æ‹Ÿ visitsï¼ˆå¯è‡ªå®šä¹‰ç­–ç•¥ï¼‰
     max_visits = 1000
     decay = 100
 
@@ -25,7 +26,7 @@ def get_top_moves(go, willPlayColor, topk=5):
         if (x, y) == (None, None):
             print('pass')
             return
-        moveResult = toStrPosition(x, y)  # ×Ô¶¨Òåº¯Êı£¬½«×ø±ê×ª GTP ×Ö·û´®
+        moveResult = toStrPosition(x, y)  # è‡ªå®šä¹‰å‡½æ•°ï¼Œå°†åæ ‡è½¬ GTP å­—ç¬¦ä¸²
         visits = max_visits - i * decay
 
         move_infos.append({
@@ -38,8 +39,7 @@ def get_top_moves(go, willPlayColor, topk=5):
 
 
 
-
-def start_analysis(go, color, interval):
+def start_analysis(go, interval,policy_model,value_model):
     global analyze_thread, stop_event
 
     stop_event.clear()
@@ -47,14 +47,14 @@ def start_analysis(go, color, interval):
     def analyze_loop():
 
         while not stop_event.is_set():
-            # ÕâÀïÄ£ÄâÊä³ö info move
-            move_stats = get_top_moves(go, color)  # ·µ»Ø¶à¸ö move µÄ dict
+            # è¿™é‡Œæ¨¡æ‹Ÿè¾“å‡º info move
+            move_stats = get_top_moves(go,policy_model,value_model,topk = 5)  # è¿”å›å¤šä¸ª move çš„ dict
             for stat in move_stats:
                 print("info", end=' ')
                 for key, value in stat.items():
                     print(f"{key} {value}", end=' ')
                 print()
-            time.sleep(interval)  # ¿ØÖÆ·ÖÎöÊä³öµÄÆµÂÊ
+            time.sleep(interval)  # æ§åˆ¶åˆ†æè¾“å‡ºçš„é¢‘ç‡
 
     analyze_thread = threading.Thread(target=analyze_loop)
     analyze_thread.start()
